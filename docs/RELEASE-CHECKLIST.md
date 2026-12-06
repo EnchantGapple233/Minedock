@@ -14,6 +14,7 @@
 | 0.1.4 | 七类加载器和完整兼容列表、快照 / 历史版本、异步切换、真实安装处理 / 回滚、更新校验 / 替换 / 恢复、空闲预加载和请求复用 | `VersionFeatureChecks.cs`、`LoaderFeatureChecks.cs`、`LoaderInstallChecks.cs`、`UpdateSmokeChecks.cs`、`CatalogFeatureChecks.cs` |
 | 0.1.4 | 更新菜单主题对比度、真实游戏空状态、切换来源重载、刷新保留筛选 / 页码 / 安装选择和忙碌保护 | `InterfaceFeatureChecks.cs`、`CatalogFeatureChecks.cs`、`LoaderFeatureChecks.cs` |
 | 0.1.5 | 下载速率与剩余时间、普通与分段下载暂停／续传、不支持断点时回退、暂停后取消、哈希校验 | `DownloadFeatureChecks.cs`、`DownloadControlChecks.cs` |
+| 0.1.6 | 无损压缩内嵌启动器与源码，逐项比对分发 EXE 中的全部文件，以旧版助手升级 | `LauncherFeatureChecks.cs`、`build/compact_bundle.py`、`smoke-single-file.ps1`、`UpdateSmokeChecks.cs` |
 
 历史未实现的整合包自动安装、ZIP 解包和多加载器叠加不是已交付能力。不能把列表 / 计划检查等同于实际游戏启动，也不能声称为每个游戏提供不存在的加载器版本。
 
@@ -25,7 +26,10 @@
 dotnet build MineDock.slnx -c Release
 dotnet run --project MineDock.Checks -c Release --no-build -- check-output-core --live
 dotnet run --project MineDock.UiChecks -c Release --no-build -- check-output-ui --live
-dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -o artifacts/single-file
+dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -o artifacts/sdk
+python -m pip install --only-binary=:all: --no-deps --require-hashes -r build/compression-requirements.txt
+python build/compact_bundle.py artifacts/sdk/MineDock.exe artifacts/single-file/MineDock.exe
+./.github/scripts/verify-single-file.ps1 -PublishDirectory artifacts/single-file
 ```
 
 普通界面测试构建与自带运行时发布使用不同依赖图，不要将 `SingleFile` 配置应用到整个解决方案。发布会为对应的 Windows x64 / 单文件依赖图更新锁定文件；源码包应保留这份最终锁定文件，并在解压后的源码上使用 `-p:PublishProfile=SingleFile -p:RestoreLockedMode=true` 再次验证发布。

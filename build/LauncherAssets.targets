@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <LauncherCompressor>$(MSBuildThisFileDirectory)CompressLauncher.cs</LauncherCompressor>
+  </PropertyGroup>
+  <ItemGroup>
+    <LauncherAsset Include="Assets\Launchers\*.exe;Assets\Launchers\*.zip" />
+    <EmbeddedResource Include="@(LauncherAsset->'$(IntermediateOutputPath)launcher-assets\%(Filename)%(Extension).br')">
+      <LogicalName>MineDock.App.Assets.Launchers.%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Target Name="CompressLauncherAssets" BeforeTargets="PrepareResources"
+          Inputs="%(LauncherAsset.FullPath);$(LauncherCompressor);$(MSBuildThisFileFullPath)"
+          Outputs="$(IntermediateOutputPath)launcher-assets\%(LauncherAsset.Filename)%(LauncherAsset.Extension).br">
+    <Exec Command="&quot;$(NetCoreRoot)dotnet.exe&quot; run --file &quot;$(LauncherCompressor)&quot; -- &quot;%(LauncherAsset.FullPath)&quot; &quot;$(IntermediateOutputPath)launcher-assets\%(LauncherAsset.Filename)%(LauncherAsset.Extension).br&quot;" />
+  </Target>
+</Project>

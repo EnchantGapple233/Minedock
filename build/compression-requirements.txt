@@ -1,0 +1,2 @@
+# Build tool only. CPython 3.10+ on Windows x64, stable ABI wheel.
+zopfli==0.4.1 --hash=sha256:84a31ba9edc921b1d3a4449929394a993888f32d70de3a3617800c428a947b9b

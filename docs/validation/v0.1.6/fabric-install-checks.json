@@ -1,0 +1,14 @@
+{
+  "Passed": 6,
+  "Checks": [
+    "fabric 1.21.1 has live compatible releases",
+    "fabric 1.21.1 installs an actual launch profile",
+    "fabric 1.21.1 commits every planned file",
+    "fabric 1.21.1 is rediscovered with correct identity",
+    "fabric 1.21.1 profile contains launch configuration",
+    "fabric 1.21.1 downloaded JARs are readable archives"
+  ],
+  "Live": false,
+  "DpiScale": 1.5,
+  "ExitCode": 0
+}

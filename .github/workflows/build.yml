@@ -43,10 +43,19 @@ jobs:
       # The committed lock file describes this publish graph. A regular
       # solution build restores a different graph, so publish it first.
       - name: Publish the locked self-contained single EXE
-        run: dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -p:RestoreLockedMode=true -o artifacts/single-file
+        run: dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -p:RestoreLockedMode=true -o artifacts/sdk
+
+      - name: Recompress and compare every bundle entry
+        run: |
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r build/compression-requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python build/compact_bundle.py artifacts/sdk/MineDock.exe artifacts/single-file/MineDock.exe
 
       - name: Verify the distribution and write its checksum
         run: ./.github/scripts/verify-single-file.ps1 -PublishDirectory artifacts/single-file
+
+      - name: Start the release EXE and verify the offline payloads
+        run: ./.github/scripts/smoke-single-file.ps1 -Executable artifacts/single-file/MineDock.exe -WorkDirectory artifacts/checks/standalone
 
       - name: Build the solution
         run: dotnet build MineDock.slnx -c Release
@@ -78,5 +87,6 @@ jobs:
             artifacts/checks/ui/background-checks.json
             artifacts/checks/ui/failure.txt
             artifacts/checks/ui/*.png
+            artifacts/checks/standalone/standalone.json
           if-no-files-found: warn
           retention-days: 14

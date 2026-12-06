@@ -15,7 +15,6 @@ internal static class UpdateSmokeChecks
         var updateDirectory=Path.Combine(Settings.DataDirectory,"updates",Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(updateDirectory);
         var helper=Path.Combine(updateDirectory,"MineDock.Update.exe");
-        File.Copy(executable,helper);
         async Task<string> Hash(string path)
         {
             await using var stream=File.OpenRead(path);
@@ -63,6 +62,7 @@ internal static class UpdateSmokeChecks
         {
             var expectedVersion=FileVersionInfo.GetVersionInfo(executable).FileVersion;
             File.Copy(previous,target,true);
+            File.Copy(target,helper,true);
             var request=await Request(Path.GetFullPath(executable));
             await Apply(request);
             var result=JsonDocument.Parse(await File.ReadAllTextAsync(request.ResultFile));
@@ -73,6 +73,7 @@ internal static class UpdateSmokeChecks
             StopTestProgram();
             File.Delete(request.ReadyFile);
             File.Delete(request.ResultFile);
+            File.Copy(target,helper,true);
             var invalid=Path.Combine(updateDirectory,"invalid.exe");
             await File.WriteAllTextAsync(invalid,"MZ-invalid-executable");
             request=await Request(invalid);

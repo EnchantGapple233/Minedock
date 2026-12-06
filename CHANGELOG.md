@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## [0.1.6] - 2026-12-06
+
+### 中文
+
+- 缩小 Windows x64 下载包。内置 PCL、HMCL 和对应源码使用 Brotli 无损压缩，在离线安装或导出时还原原始字节。
+- 发布时进一步压缩 .NET 单文件内的程序与运行库，并逐项核对解压结果。
+
+### English
+
+- Reduce the Windows x64 download size. Embedded PCL, HMCL, and corresponding source use lossless Brotli compression and restore their original bytes during offline installation or export.
+- Recompress the application and runtime entries in the .NET single-file release and verify each decompressed entry.
+
 ## [0.1.5] - 2026-12-06
 
 ### 中文
@@ -153,3 +165,5 @@
 [0.1.2]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.2
 [0.1.3]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.3
 [0.1.4]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.4
+[0.1.5]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.5
+[0.1.6]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.6

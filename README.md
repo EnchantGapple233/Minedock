@@ -12,9 +12,9 @@
 
 [版本说明与 SHA-256 校验](https://github.com/EnchantGapple233/Minedock/releases/latest) · [全部版本与源码包](https://github.com/EnchantGapple233/Minedock/releases)
 
-当前正式版 **v0.1.5**。Windows 10 / 11 x64，下载后直接运行单个 EXE，无需另装 .NET。目前只在 Windows 11 x64 实机验证。
+当前正式版 **v0.1.6**。Windows 10 / 11 x64，下载后直接运行单个 EXE，无需另装 .NET。目前只在 Windows 11 x64 实机验证。
 
-本版为下载任务增加实时速率、预计剩余时间和暂停／继续。[版本说明](docs/releases/v0.1.5.md)
+本版缩小了下载体积，PCL、HMCL 和对应源码仍可离线安装或导出。[版本说明](docs/releases/v0.1.6.md)
 
 ## 三步上手
 

@@ -204,6 +204,10 @@ internal static class LauncherFeatureChecks
         finally { notices.Close(); }
         var exported = Path.Combine(folder, "HMCL-corresponding-source.zip");
         await BundledLaunchers.Export("HMCL-3.16.4-corresponding-source.zip", exported);
+        using (var archive = File.OpenRead(exported))
+            check(Convert.ToHexString(await SHA256.HashDataAsync(archive)) ==
+                "BC0D94E2E21A877B9F8F244E4BB57B265DC8B90AA0B66BB85418B33F27FF30CC",
+                "Offline export restores the original corresponding-source archive byte for byte");
         using var sources = ZipFile.OpenRead(exported);
         check(sources.Entries.Any(e => e.Name == "HMCL-source-3.16.4.zip") &&
             sources.Entries.Any(e => e.Name.StartsWith("HMCLauncher-source-")) &&

@@ -6,7 +6,7 @@
     <AssemblyName>MineDock</AssemblyName>
     <RootNamespace>MineDock.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ApplicationIcon>Assets\MineDock.ico</ApplicationIcon>
   </PropertyGroup>
@@ -17,7 +17,7 @@
     <ProjectReference Include="..\MineDock.Core\MineDock.Core.csproj" />
     <PackageReference Include="SkiaSharp" Version="4.153.1" />
     <EmbeddedResource Include="Assets\Icons\*.svg" />
-    <EmbeddedResource Include="Assets\Launchers\*" />
+    <EmbeddedResource Include="Assets\Launchers\*" Exclude="Assets\Launchers\*.exe;Assets\Launchers\*.zip" />
     <EmbeddedResource Include="Assets\Installer\*.java" />
     <EmbeddedResource Include="Assets\Licenses\*" />
     <EmbeddedResource Include="Assets\Icons\LICENSE" />
@@ -27,6 +27,7 @@
     <Content Include="Assets\Icons\LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Licenses\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="..\build\LauncherAssets.targets" />
   <Target Name="CheckBundledLauncherAssets" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <RequiredLauncherAsset Include="Assets\Launchers\PCL2.exe;Assets\Launchers\HMCL.exe;Assets\Launchers\HMCL-3.16.4-corresponding-source.zip;Assets\Launchers\launcher-packages.json" />

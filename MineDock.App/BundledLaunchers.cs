@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
 using MineDock.Core;
@@ -18,8 +19,13 @@ public static class BundledLaunchers
     }
 
     public static Stream Open(string name)
-        => Assembly.GetExecutingAssembly().GetManifestResourceStream(Prefix + name)
+    {
+        var compressed = Path.GetExtension(name) is ".exe" or ".zip";
+        var resource = Prefix + name + (compressed ? ".br" : "");
+        var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)
             ?? throw new FileNotFoundException("缺少内置启动器资源：" + name);
+        return compressed ? new BrotliStream(stream, CompressionMode.Decompress) : stream;
+    }
 
     public static async Task Export(string name, string destination)
     {

@@ -25,11 +25,15 @@ dotnet run --project MineDock.UiChecks -c Release --no-build -- artifacts/checks
 ## 发布单 EXE
 
 ```powershell
-dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -o artifacts/single-file
+dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -p:RestoreLockedMode=true -o artifacts/sdk
+python -m pip install --only-binary=:all: --no-deps --require-hashes -r build/compression-requirements.txt
+python build/compact_bundle.py artifacts/sdk/MineDock.exe artifacts/single-file/MineDock.exe
 ./.github/scripts/verify-single-file.ps1 -PublishDirectory artifacts/single-file
 ```
 
 发布目录必须只有 `MineDock.exe`。校验脚本核对目录、Windows x64 PE 标头及项目版本，并在其上一级生成 `SHA256SUMS.txt`。运行时缓存、用户设置及用户选择安装的文件不属于分发依赖。
+
+普通构建用项目的 .NET SDK 生成 Brotli 资源。正式分发另用 Windows x64 CPython 3.10 或更高版本和锁定的 Zopfli 工具压缩 SDK 产物。它保留原生宿主和完整依赖，只选用更小的条目，并逐一对比解压后的字节。Python 仅在打包机器上使用。需要 Authenticode 签名时，在压缩之后签名，再生成校验值。
 
 已提交的 `packages.lock.json` 对应最终单 EXE 发布依赖图；普通解决方案构建会更新为另一依赖图。验证源码包的锁定发布时，应在干净检出或解压目录中**先于普通构建**运行：
 

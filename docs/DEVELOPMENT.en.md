@@ -25,11 +25,15 @@ Failures return a nonzero exit code. Each suite writes `results.json`; UI failur
 ## Publish One EXE
 
 ```powershell
-dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -o artifacts/single-file
+dotnet publish MineDock.App/MineDock.App.csproj -c Release -p:PublishProfile=SingleFile -p:RestoreLockedMode=true -o artifacts/sdk
+python -m pip install --only-binary=:all: --no-deps --require-hashes -r build/compression-requirements.txt
+python build/compact_bundle.py artifacts/sdk/MineDock.exe artifacts/single-file/MineDock.exe
 ./.github/scripts/verify-single-file.ps1 -PublishDirectory artifacts/single-file
 ```
 
 The publish folder must contain only `MineDock.exe`. The verification script checks the folder, Windows x64 PE header, and project version, then writes `SHA256SUMS.txt` in the parent directory. Runtime caches, settings, and requested installations are not distribution dependencies.
+
+Regular builds use the project SDK to create the Brotli resources. For a release, use Windows x64 CPython 3.10 or later and the pinned Zopfli wheel to compress the SDK output. The tool preserves the native host and dependencies, uses smaller entries where available, and compares every decompressed file byte for byte. Python is a build-time tool. Apply any Authenticode signature after compression and before computing checksums.
 
 The committed `packages.lock.json` describes the final single-file publish graph; a regular solution build changes it to a different graph. In a clean checkout or source archive, validate the locked publish **before a regular build**:
 
