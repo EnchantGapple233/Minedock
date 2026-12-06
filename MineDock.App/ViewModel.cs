@@ -267,6 +267,40 @@ public class MainViewModel : Observable
     public string ProgressTitle { get => _progressTitle; set => Set(ref _progressTitle, value); }
     public string ProgressDetail { get => _progressDetail; set => Set(ref _progressDetail, value); }
     public double Progress { get => _progress; set => Set(ref _progress, value); }
+    private DownloadState _transferState;
+    private string _downloadRate = "0 B/s", _downloadEta = "—";
+    public DownloadState TransferState
+    {
+        get => _transferState;
+        set
+        {
+            if (!Set(ref _transferState, value)) return;
+            Changed(nameof(ShowDownloadMetrics));
+            Changed(nameof(CanToggleDownload));
+            Changed(nameof(DownloadToggleLabel));
+            Changed(nameof(DownloadToggleIcon));
+        }
+    }
+    public bool ShowDownloadMetrics => TransferState != DownloadState.None;
+    public bool CanToggleDownload => TransferState is DownloadState.Downloading or DownloadState.Paused;
+    public string DownloadToggleLabel => TransferState == DownloadState.Paused ? "继续下载" : "暂停下载";
+    public string DownloadToggleIcon => TransferState == DownloadState.Paused ? "play" : "pause";
+    public string DownloadRate { get => _downloadRate; set => Set(ref _downloadRate, value); }
+    public string DownloadEta { get => _downloadEta; set => Set(ref _downloadEta, value); }
+
+    internal void ApplyDownloadMetrics(TransferProgress progress)
+    {
+        TransferState = progress.DownloadState;
+        DownloadRate = JsonTools.Size(progress.BytesPerSecond) + "/s";
+        DownloadEta = progress.RemainingSeconds switch
+        {
+            null => "—",
+            >= 86400 => "24 小时以上",
+            >= 3600 => $"{progress.RemainingSeconds.Value / 3600} 小时 {progress.RemainingSeconds.Value % 3600 / 60} 分",
+            >= 60 => $"{progress.RemainingSeconds.Value / 60} 分 {progress.RemainingSeconds.Value % 60} 秒",
+            var seconds => $"{seconds} 秒"
+        };
+    }
     public string PlanSummary { get => _planSummary; set => Set(ref _planSummary, value); }
     public string PlanTitle { get => _planTitle; set => Set(ref _planTitle, value); }
     public ObservableCollection<string> PlanDetails { get; } = [];

@@ -183,6 +183,7 @@ using (var server = new LocalServer())
     await network.Download(segmented, engine.CacheDirectory, null, default);
     Check(server.RangeResumes > 0 && await Network.Valid(segmented.CachePath, segmented), "interrupted segments resume and final hash is verified");
 }
+await DownloadFeatureChecks.Run(Path.Combine(testRoot, "download-controls"), Check);
 if (args.Contains("--live"))
 {
     network.Source = SourceMode.Official;

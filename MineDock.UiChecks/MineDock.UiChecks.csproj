@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MineDock.App\MineDock.App.csproj" />
+    <Compile Include="..\MineDock.Checks\DownloadFixture.cs" Link="DownloadFixture.cs" />
   </ItemGroup>
 </Project>

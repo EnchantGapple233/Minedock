@@ -37,6 +37,12 @@ Before installing into a target directory, close its running game and finish any
 
 Java defaults to `%APPDATA%\.minecraft\runtime\MineDock`. After installation, let PCL / HMCL search for Java or manually select the relevant `bin\java.exe`. MineDock does not modify `PATH` or `JAVA_HOME`.
 
+### Download Tasks
+
+Starting with v0.1.5, the bottom of the window displays the current task's speed and estimated time remaining. The estimate uses recent transfers and covers the current download stage. It can be blank while waiting for data, while paused, or when the total size is unknown.
+
+Click the pause icon at the bottom right during a download. Once paused, the same button continues the task and the square button still cancels it. MineDock resumes from saved offsets where supported, otherwise it fetches the unfinished file again. Cancellation remains available during file installation, Java extraction, and HMCL loader processing.
+
 ### Install and Open Launchers
 
 Use the bottom-left download icon, choose an installation directory, and select PCL or HMCL. Both official EXEs are embedded, so installation works offline. MineDock creates or reuses a neighboring `.minecraft` folder. Identical existing files are reused; different existing launcher versions are preserved.

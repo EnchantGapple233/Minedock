@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## [0.1.5] - 2026-12-06
+
+### 中文
+
+- 底部下载任务栏显示当前下载速率和预计剩余时间，按近期实际传输量估算。总大小未知或当前没有传输时，剩余时间显示为「—」。
+- 下载任务支持暂停、继续和取消。暂停保留已下载的数据，继续时从可用断点接上；下载源不支持续传时重新下载当前文件。
+- 普通和并行分段下载共用进度统计，缓存命中与重复传输不会被重复计入已下载量，文件完成后仍须通过上游哈希校验。
+
+### English
+
+- Show the current download speed and estimated time remaining in the bottom task bar, based on recent transfers. The estimate appears when the total size and transfer rate are known.
+- Pause, resume, or cancel downloads. Pausing saves partial files. Resuming uses the saved offsets when supported, or fetches the current file again.
+- Track progress for both ordinary and parallel downloads, counting each completed byte once and verifying completed files against their upstream hashes.
+
 ## [0.1.4] - 2026-10-22
 
 ### 中文

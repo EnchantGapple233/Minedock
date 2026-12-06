@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Windows.Media.Imaging;
+using MineDock.Core;
 using SkiaSharp;
 
 namespace MineDock.App;
@@ -19,7 +20,7 @@ internal static class ProjectIcons
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromSeconds(8)
         }) { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MineDock/0.1.4 (Windows desktop)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"MineDock/{UpdateService.CurrentVersion} (Windows desktop)");
         return client;
     }
     public static async Task<BitmapSource?> Load(string url, CancellationToken ct)

@@ -12,7 +12,9 @@ A Minecraft Java downloader and installer for PCL / HMCL users: choose a game, l
 
 [Release notes and SHA-256 checksums](https://github.com/EnchantGapple233/Minedock/releases/latest) · [All releases and source archives](https://github.com/EnchantGapple233/Minedock/releases)
 
-Current stable release: **v0.1.4**. Windows 10 / 11 x64; run the single EXE with no separate .NET installation. Tested on Windows 11 x64 only so far.
+Current stable release is **v0.1.5**. Run the single EXE on Windows 10 or 11 x64 without installing .NET separately. Tested on Windows 11 x64 only so far.
+
+This release adds download speed, estimated time remaining, and pause and resume controls. [Release notes](docs/releases/v0.1.5.md)
 
 ## Start in Three Steps
 

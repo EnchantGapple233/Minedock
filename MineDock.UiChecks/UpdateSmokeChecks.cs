@@ -61,13 +61,14 @@ internal static class UpdateSmokeChecks
         }
         try
         {
+            var expectedVersion=FileVersionInfo.GetVersionInfo(executable).FileVersion;
             File.Copy(previous,target,true);
             var request=await Request(Path.GetFullPath(executable));
             await Apply(request);
             var result=JsonDocument.Parse(await File.ReadAllTextAsync(request.ResultFile));
             check(result.RootElement.GetProperty("success").GetBoolean(),"Published single EXE helper replaces an older executable and starts the new window");
-            check(await Hash(target)==await Hash(executable) && FileVersionInfo.GetVersionInfo(target).FileVersion=="0.1.4.0",
-                "Actual updater replacement matches the v0.1.4 binary and file version");
+            check(await Hash(target)==await Hash(executable) && FileVersionInfo.GetVersionInfo(target).FileVersion==expectedVersion,
+                "Actual updater replacement matches the candidate binary and file version");
             check(File.Exists(request.ReadyFile) && !File.Exists(request.Backup),"Successful startup acknowledges readiness and cleans the temporary backup");
             StopTestProgram();
             File.Delete(request.ReadyFile);

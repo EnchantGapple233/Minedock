@@ -13,6 +13,7 @@
 | 0.1.3 | 压缩、自带运行时的单 EXE，包含原生组件、启动器、图标、许可证与对应源码；无需附带 DLL 或另装 .NET | `SingleFile.pubxml`；在空目录验证最终 EXE，移除测试进程的 `DOTNET_ROOT` / `DOTNET_ROOT_X64` |
 | 0.1.4 | 七类加载器和完整兼容列表、快照 / 历史版本、异步切换、真实安装处理 / 回滚、更新校验 / 替换 / 恢复、空闲预加载和请求复用 | `VersionFeatureChecks.cs`、`LoaderFeatureChecks.cs`、`LoaderInstallChecks.cs`、`UpdateSmokeChecks.cs`、`CatalogFeatureChecks.cs` |
 | 0.1.4 | 更新菜单主题对比度、真实游戏空状态、切换来源重载、刷新保留筛选 / 页码 / 安装选择和忙碌保护 | `InterfaceFeatureChecks.cs`、`CatalogFeatureChecks.cs`、`LoaderFeatureChecks.cs` |
+| 0.1.5 | 下载速率与剩余时间、普通与分段下载暂停／续传、不支持断点时回退、暂停后取消、哈希校验 | `DownloadFeatureChecks.cs`、`DownloadControlChecks.cs` |
 
 历史未实现的整合包自动安装、ZIP 解包和多加载器叠加不是已交付能力。不能把列表 / 计划检查等同于实际游戏启动，也不能声称为每个游戏提供不存在的加载器版本。
 

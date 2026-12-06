@@ -10,7 +10,8 @@ namespace MineDock.Core;
 
 public sealed class Network : IDisposable
 {
-    private static readonly SemaphoreSlim SegmentGate = new(16);
+    private const int SegmentCount = 16;
+    private static readonly SemaphoreSlim SegmentGate = new(SegmentCount);
     private readonly HttpClient _client;
     public SourceMode Source { get; set; }
     public Network(HttpMessageHandler? handler = null)
@@ -19,10 +20,11 @@ public sealed class Network : IDisposable
         {
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromSeconds(15),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            MaxResponseDrainSize = 0
         });
         _client.Timeout = Timeout.InfiniteTimeSpan;
-        _client.DefaultRequestHeaders.UserAgent.ParseAdd("MineDock/0.1.4 (Windows desktop)");
+        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"MineDock/{UpdateService.CurrentVersion} (Windows desktop)");
     }
     public static string? Mirror(string url)
     {
@@ -87,14 +89,32 @@ public sealed class Network : IDisposable
         }
         throw new IOException($"获取校验信息失败：{new Uri(url).Host}。{Friendly(last)}", last);
     }
-    public async Task Download(PlannedFile file, string cache, Action<long>? progress, CancellationToken ct)
+    public Task Download(PlannedFile file, string cache, Action<long>? progress, CancellationToken ct)
+        => DownloadFile(file, cache, progress is null ? null : update =>
+        {
+            if (update.Transferred > 0) progress(update.Transferred);
+        }, ct);
+
+    internal async Task DownloadFile(PlannedFile file, string cache, Action<FileDownloadProgress>? progress, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(file.Hash)) throw new InvalidDataException("远程文件缺少上游校验值：" + file.Label);
+        ct.ThrowIfCancellationRequested();
         Directory.CreateDirectory(cache);
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             file.Url + "|" + file.HashAlgorithm + "|" + file.Hash)));
         var target = Path.Combine(cache, key);
         if (File.Exists(target) && await Valid(target, file, ct)) { file.CachePath = target; return; }
+        var partial = target + ".part";
+        long? expectedLength = file.Size > 0 ? file.Size : null;
+        var meter = new TransferMeter(progress);
+        void Complete()
+        {
+            ct.ThrowIfCancellationRequested();
+            File.Move(partial, target, true);
+            DeleteSegments(partial);
+            file.CachePath = target;
+        }
+
         Exception? last = null;
         await foreach (var candidate in DownloadCandidates(file.Url, ct))
         {
@@ -102,113 +122,211 @@ public sealed class Network : IDisposable
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 ct.ThrowIfCancellationRequested();
-                var partial = target + ".part";
                 try
                 {
+                    var offset = ExistingLength(partial, expectedLength);
+                    if (offset > 0 && offset == expectedLength)
+                    {
+                        if (await Valid(partial, file, ct)) { Complete(); return; }
+                        File.Delete(partial);
+                        DeleteSegments(partial);
+                        offset = 0;
+                    }
+
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     timeout.CancelAfter(TimeSpan.FromMinutes(30));
-                    using var request = new HttpRequestMessage(HttpMethod.Get, candidate);
-                    if (new Uri(candidate).Host == "api.github.com" && new Uri(candidate).AbsolutePath.Contains("/releases/assets/"))
-                        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+                    using var request = PayloadRequest(new Uri(candidate), offset > 0 ? offset : null);
                     using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                    if (offset > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                        throw new InvalidDataException("下载来源无法从该断点继续。");
                     response.EnsureSuccessStatusCode();
-                    if (rangesAllowed && file.Size >= 16L * 1024 * 1024 &&
+                    if (offset == 0 && rangesAllowed && file.Size >= 16L * 1024 * 1024 &&
+                        response.StatusCode == HttpStatusCode.OK &&
                         response.Content.Headers.ContentLength == file.Size && response.Headers.AcceptRanges.Contains("bytes"))
                     {
-                        var resolved = response.RequestMessage?.RequestUri ?? new Uri(candidate);
+                        var resolved = response.RequestMessage?.RequestUri ?? request.RequestUri!;
                         response.Dispose();
-                        await DownloadSegments(resolved, partial, file.Size, progress, timeout.Token);
+                        await DownloadSegments(resolved, partial, file.Size, meter, timeout.Token);
                     }
                     else
                     {
-                        await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
-                        await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
-                        await CopyProgress(input, output, progress, timeout.Token);
+                        await DownloadBody(response, partial, offset, expectedLength, meter, timeout.Token);
                     }
                     if (!await Valid(partial, file, ct))
-                    {
-                        DeleteSegments(partial);
                         throw new InvalidDataException("文件大小或校验和不匹配。");
-                    }
-                    File.Move(partial, target, true);
-                    DeleteSegments(partial);
-                    file.CachePath = target;
+                    Complete();
                     return;
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     last = ex;
-                    if (ex is NotSupportedException) rangesAllowed = false;
-                    if (File.Exists(partial)) File.Delete(partial);
+                    if (ex is InvalidDataException or NotSupportedException)
+                    {
+                        rangesAllowed = false;
+                        DeleteSegments(partial);
+                        File.Delete(partial);
+                        meter.Reset(0, expectedLength);
+                    }
                     if (attempt == 0) await Task.Delay(400, ct);
                 }
             }
         }
         throw new IOException($"下载失败：{file.Label}。{Friendly(last)}", last);
     }
-    private static async Task<long> CopyProgress(Stream input, Stream output, Action<long>? progress, CancellationToken ct)
+    private static HttpRequestMessage PayloadRequest(Uri uri, long? start = null, long? end = null)
     {
-        var buffer = new byte[81920];
-        long length = 0;
-        int read;
-        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+        var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (start.HasValue)
         {
-            await output.WriteAsync(buffer.AsMemory(0, read), ct);
-            length += read;
-            progress?.Invoke(read);
+            request.Headers.Range = new RangeHeaderValue(start, end);
+            request.Headers.AcceptEncoding.ParseAdd("identity");
+        }
+        if (uri.Host == "api.github.com" && uri.AbsolutePath.Contains("/releases/assets/", StringComparison.Ordinal))
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+        return request;
+    }
+
+    private static long ExistingLength(string path, long? limit)
+    {
+        var length = File.Exists(path) ? new FileInfo(path).Length : 0;
+        if (limit.HasValue && length > limit.Value)
+        {
+            File.Delete(path);
+            return 0;
         }
         return length;
     }
-    private async Task DownloadSegments(Uri uri, string partial, long length, Action<long>? progress, CancellationToken ct)
+
+    private static long ValidateRange(HttpResponseMessage response, long start, long? end, long? expectedLength)
     {
-        const int count = 16;
-        var size = (length + count - 1) / count;
-        var chunks = Enumerable.Range(0, count).Select(i => partial + ".segment-" + i).ToArray();
-        using var failure = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await Task.WhenAll(Enumerable.Range(0, count).Select(async i =>
+        var range = response.Content.Headers.ContentRange;
+        if (response.StatusCode != HttpStatusCode.PartialContent || range?.Unit != "bytes" ||
+            range.Length is not long length || length <= start || range.From != start ||
+            range.To != (end ?? length - 1) || (expectedLength.HasValue && length != expectedLength.Value))
+            throw new InvalidDataException("下载来源返回了不正确的文件分段。");
+        return length;
+    }
+
+    private static async Task DownloadBody(HttpResponseMessage response, string path, long offset, long? expectedLength,
+        TransferMeter meter, CancellationToken ct)
+    {
+        long? length;
+        if (response.StatusCode == HttpStatusCode.PartialContent)
         {
+            if (offset <= 0) throw new InvalidDataException("下载来源返回了未请求的文件分段。");
+            length = ValidateRange(response, offset, null, expectedLength);
+        }
+        else
+        {
+            offset = 0;
+            length = expectedLength ?? response.Content.Headers.ContentLength;
+        }
+
+        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        await using var output = new FileStream(path, offset > 0 ? FileMode.Append : FileMode.Create,
+            FileAccess.Write, FileShare.None, 81920, true);
+        if (output.Length != offset) throw new InvalidDataException("下载缓存的大小发生变化。");
+        meter.Reset(offset, length);
+        await CopyProgress(input, output, length - offset, meter, ct);
+    }
+
+    private static async Task CopyProgress(Stream input, Stream output, long? limit, TransferMeter meter, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long received = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+        {
+            if (limit.HasValue && read > limit.Value - received)
+                throw new InvalidDataException("下载数据超过了预期大小。");
+            // Finish the current buffer so the recorded offset matches the saved data when paused.
+            await output.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
+            received += read;
+            meter.Add(read);
+            ct.ThrowIfCancellationRequested();
+        }
+        if (limit.HasValue && received != limit.Value)
+            throw new IOException("下载的数据不完整，可以从当前断点重试。");
+    }
+
+    private async Task DownloadSegments(Uri uri, string partial, long length, TransferMeter meter, CancellationToken ct)
+    {
+        var size = (length - 1) / SegmentCount + 1;
+        var chunks = Enumerable.Range(0, SegmentCount)
+            .Select(i =>
+            {
+                var start = i * size;
+                var end = start + Math.Min(size, length - start) - 1;
+                var path = partial + ".segment-" + i;
+                return (Path: path, Start: start, End: end, Existing: ExistingLength(path, end - start + 1));
+            }).ToArray();
+        meter.Reset(chunks.Sum(chunk => chunk.Existing), length);
+        using var failure = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        await Task.WhenAll(chunks.Select(async chunk =>
+        {
+            var start = chunk.Start + chunk.Existing;
+            if (start > chunk.End) return;
             await SegmentGate.WaitAsync(failure.Token);
             try
             {
-                var start = i * size;
-                var end = Math.Min(length - 1, start + size - 1);
-                var existing = File.Exists(chunks[i]) ? new FileInfo(chunks[i]).Length : 0;
-                if (existing > end - start + 1) { File.Delete(chunks[i]); existing = 0; }
-                if (existing > 0) progress?.Invoke(existing);
-                if (existing == end - start + 1) return;
-                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                request.Headers.Range = new RangeHeaderValue(start + existing, end);
-                request.Headers.AcceptEncoding.ParseAdd("identity");
-                if (uri.Host == "api.github.com")
-                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+                using var request = PayloadRequest(uri, start, chunk.End);
                 using var reply = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, failure.Token);
-                if (reply.StatusCode == HttpStatusCode.OK)
+                if (reply.StatusCode is HttpStatusCode.OK or HttpStatusCode.RequestedRangeNotSatisfiable)
                     throw new NotSupportedException("下载来源未响应分段请求，将改为普通下载。");
                 reply.EnsureSuccessStatusCode();
-                var range = reply.Content.Headers.ContentRange;
-                if (reply.StatusCode != HttpStatusCode.PartialContent || range?.From != start + existing || range.To != end || range.Length != length)
-                    throw new InvalidDataException("下载来源返回了不正确的文件分段。");
+                ValidateRange(reply, start, chunk.End, length);
                 await using var input = await reply.Content.ReadAsStreamAsync(failure.Token);
-                await using var output = new FileStream(chunks[i], FileMode.Append, FileAccess.Write, FileShare.None, 81920, true);
-                if (await CopyProgress(input, output, progress, failure.Token) + existing != end - start + 1)
-                {
-                    throw new InvalidDataException("下载的文件分段不完整。");
-                }
+                await using var output = new FileStream(chunk.Path, FileMode.Append, FileAccess.Write, FileShare.None, 81920, true);
+                if (output.Length != chunk.Existing) throw new InvalidDataException("下载分段的大小发生变化。");
+                await CopyProgress(input, output, chunk.End - start + 1, meter, failure.Token);
             }
             catch { failure.Cancel(); throw; }
             finally { SegmentGate.Release(); }
         }));
-        await using var merged = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
-        foreach (var chunk in chunks)
+        var mergePath = partial + ".merge";
+        try
         {
-            await using var input = File.OpenRead(chunk);
-            await input.CopyToAsync(merged, ct);
+            await using (var merged = new FileStream(mergePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                foreach (var chunk in chunks)
+                {
+                    await using var input = File.OpenRead(chunk.Path);
+                    await input.CopyToAsync(merged, ct);
+                }
+            }
+            File.Move(mergePath, partial, true);
         }
+        finally { File.Delete(mergePath); }
     }
     private static void DeleteSegments(string partial)
     {
-        for (var i = 0; i < 16; i++)
-            if (File.Exists(partial + ".segment-" + i)) File.Delete(partial + ".segment-" + i);
+        for (var i = 0; i < SegmentCount; i++) File.Delete(partial + ".segment-" + i);
+    }
+
+    private sealed class TransferMeter(Action<FileDownloadProgress>? report)
+    {
+        private readonly object _sync = new();
+        private long _received;
+        private long? _length;
+
+        public void Reset(long received, long? length)
+        {
+            lock (_sync)
+            {
+                _received = received;
+                _length = length;
+                report?.Invoke(new(_received, _length));
+            }
+        }
+
+        public void Add(int count)
+        {
+            lock (_sync)
+            {
+                _received += count;
+                report?.Invoke(new(_received, _length, count));
+            }
+        }
     }
     private async IAsyncEnumerable<string> DownloadCandidates(string url, [EnumeratorCancellation] CancellationToken ct)
     {

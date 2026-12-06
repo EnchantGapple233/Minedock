@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Security.Cryptography;
@@ -11,7 +10,8 @@ public sealed class InstallEngine(Network network)
     private static readonly SemaphoreSlim Gate = new(1);
     public string CacheDirectory { get; set; } = Path.Combine(Settings.DataDirectory, "cache");
     public string Warning { get; private set; } = "";
-    public async Task Execute(InstallPlan plan, IProgress<TransferProgress>? progress, CancellationToken ct)
+    public async Task Execute(InstallPlan plan, IProgress<TransferProgress>? progress, CancellationToken ct,
+        DownloadControl? downloadControl = null)
     {
         await Gate.WaitAsync(ct);
         var backups = new List<JournalItem>();
@@ -25,28 +25,10 @@ public sealed class InstallEngine(Network network)
             Warning = "";
             Directory.CreateDirectory(transaction);
             var total = plan.Files.Count;
-            var done = 0;
-            long bytes = 0;
-            var lastReport = Environment.TickCount64;
-            void Report(string message, bool force = false)
-            {
-                if (!force && Environment.TickCount64 - Interlocked.Read(ref lastReport) < 120) return;
-                Interlocked.Exchange(ref lastReport, Environment.TickCount64);
-                progress?.Report(new("下载并校验", message, Volatile.Read(ref done), total, Interlocked.Read(ref bytes), plan.Bytes));
-            }
-            var remote = plan.Files.Where(f => f.Action is FileAction.Download or FileAction.ExtractJava)
-                .GroupBy(f => f.Url + "|" + f.Hash).ToList();
-            await Parallel.ForEachAsync(remote, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = ct }, async (group, token) =>
-            {
-                var first = group.First();
-                if (first.Action == FileAction.Download && System.IO.File.Exists(first.Destination) && await Network.Valid(first.Destination, first, token))
-                    first.CachePath = first.Destination;
-                else
-                    await network.Download(first, CacheDirectory, amount => { Interlocked.Add(ref bytes, amount); Report(first.Label); }, token);
-                foreach (var file in group) { file.CachePath = first.CachePath; Interlocked.Increment(ref done); }
-                Report(first.Label, true);
-            });
-            progress?.Report(new("准备写入", "所有下载已校验，正在提交安装。", done, total, bytes, plan.Bytes));
+            await new InstallDownloads(network, CacheDirectory, plan.Files, progress).Run(downloadControl ?? new(), ct);
+            ct.ThrowIfCancellationRequested();
+            var bytes = plan.Bytes;
+            progress?.Report(new("准备写入", "所有下载已校验，正在提交安装。", 0, total, bytes, bytes));
             var initialCount = plan.Files.Count;
             var loaderStaged = plan.Loader is null;
             for (var index = 0; index < plan.Files.Count || !loaderStaged; index++)

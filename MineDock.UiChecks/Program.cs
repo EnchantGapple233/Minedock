@@ -63,6 +63,7 @@ internal static class Program
                 await LoaderFeatureChecks.Run(CreateWindow, Folder, Check);
                 await BackgroundFeatureChecks.Run(CreateWindow, Folder, Check);
                 await InterfaceFeatureChecks.Run(CreateWindow, Folder, Check);
+                await DownloadControlChecks.Run(CreateWindow, Folder, Check);
                 if (args.Contains("--live"))
                 {
                     new Settings().Save();

@@ -1,0 +1,36 @@
+{
+  "ExecutableSha256": "02d531b195b8146ce3fbe32fc7044763464fdf241b25b9d12f5d72e1f9b7e790",
+  "FileVersion": "0.1.5.0",
+  "DistributionContainsOnlyExe": true,
+  "RuntimeExtracted": true,
+  "DotnetRootRemovedBeforeLaunch": true,
+  "FreshDataDirectory": true,
+  "StartupPreloads": [
+    {
+      "Section": "mod",
+      "Rows": 30,
+      "Page": 1,
+      "FetchedAt": "2026-12-06T18:54:00.7741985+08:00"
+    },
+    {
+      "Section": "modpack",
+      "Rows": 30,
+      "Page": 1,
+      "FetchedAt": "2026-12-06T18:54:01.9582386+08:00"
+    },
+    {
+      "Section": "shader",
+      "Rows": 30,
+      "Page": 1,
+      "FetchedAt": "2026-12-06T18:54:03.0576266+08:00"
+    },
+    {
+      "Section": "resourcepack",
+      "Rows": 30,
+      "Page": 1,
+      "FetchedAt": "2026-12-06T18:54:03.6286675+08:00"
+    }
+  ],
+  "ApplicationErrorLog": false,
+  "ExitCode": 0
+}

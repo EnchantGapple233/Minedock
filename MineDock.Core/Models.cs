@@ -149,5 +149,10 @@ public sealed record LoaderInstall(string Root, string Game, string Kind, string
     public string EngineDirectory { get; set; } = "";
     public int MinimumJava { get; set; } = 21;
 }
-public record TransferProgress(string Phase, string Message, int Done, int Total, long Bytes, long TotalBytes);
+public record TransferProgress(string Phase, string Message, int Done, int Total, long Bytes, long TotalBytes)
+{
+    public DownloadState DownloadState { get; init; }
+    public long BytesPerSecond { get; init; }
+    public long? RemainingSeconds { get; init; }
+}
 public record HistoryEntry(string Id, string Title, string Target, string Type, string Status, DateTime Time, string Message, string TargetId = "");

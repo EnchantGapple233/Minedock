@@ -136,7 +136,7 @@ internal static class InterfaceFeatureChecks
         var items = menu.Items.OfType<MenuItem>().ToArray();
         var status = items[0];
         var automatic = items.Single(item => item.IsCheckable);
-        window.Vm.UpdateStatus = "MineDock 0.1.4 · 已是最新正式版";
+        window.Vm.UpdateStatus = $"MineDock {UpdateService.CurrentVersion} · 已是最新正式版";
         window.Vm.AutomaticUpdates = true;
         foreach (var theme in new[] { "Dark", "Light" })
         {

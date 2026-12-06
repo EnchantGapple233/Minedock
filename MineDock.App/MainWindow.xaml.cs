@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<PageKind, CatalogState> _filterStates = new();
     private InstallPlan? _plan;
     private CancellationTokenSource? _operation;
+    private DownloadControl? _downloadControl;
     private CancellationTokenSource? _search;
     private CancellationTokenSource? _loaderRequest;
     private CancellationTokenSource? _gameListRequest;
@@ -643,12 +644,19 @@ public partial class MainWindow : Window
             EnsureGameStopped(plan);
             Vm.ShowPlan = false; Vm.Running = true; Vm.Progress = 0;
             Vm.ProgressTitle = plan.Title; Vm.ProgressDetail = "等待下载";
-            _operation = new();
+            using var operation = new CancellationTokenSource();
+            _operation = operation;
+            var token = operation.Token;
+            var control = _downloadControl = new DownloadControl();
             var reporter = new Progress<TransferProgress>(p =>
             {
+                if (_operation != operation || token.IsCancellationRequested) return;
+                Vm.ApplyDownloadMetrics(p);
                 Vm.ProgressTitle = p.Phase + " · " + plan.Title;
-                Vm.ProgressDetail = p.Phase == "安装加载器" ? p.Message : $"{p.Done:N0} / {p.Total:N0} · {JsonTools.Size(p.Bytes)}" +
-                    (p.TotalBytes > 0 ? " / " + JsonTools.Size(p.TotalBytes) : "");
+                Vm.ProgressDetail = p.DownloadState != DownloadState.None
+                    ? $"{p.Done:N0} / {p.Total:N0} 个下载项 · {JsonTools.Size(p.Bytes)}" +
+                      (p.TotalBytes > 0 ? " / " + JsonTools.Size(p.TotalBytes) : "")
+                    : p.Message;
                 Vm.Progress = p.Phase switch
                 {
                     "已完成" => 100,
@@ -664,16 +672,30 @@ public partial class MainWindow : Window
                 Directory.CreateDirectory(Path.Combine(Settings.DataDirectory, "plans"));
                 await File.WriteAllTextAsync(Path.Combine(Settings.DataDirectory, "plans", plan.Id + ".json"), JsonSerializer.Serialize(plan, JsonTools.Options));
                 InstallEngine.AddHistory(new(plan.Id, plan.Title, plan.Destination, plan.Type, "进行中", DateTime.Now, "正在下载并校验", plan.TargetId));
-                await Task.Run(() => _engine.Execute(plan, reporter, _operation.Token));
-                Vm.Progress = 100; Vm.ProgressTitle = "安装完成 · " + plan.Title;
+                RefreshHistory();
+                await Task.Run(() => _engine.Execute(plan, reporter, token, control));
+                var completed = plan.Type == "仅下载" ? "下载完成" : "安装完成";
+                Vm.Progress = 100; Vm.ProgressTitle = completed + " · " + plan.Title;
                 Vm.ProgressDetail = $"{plan.Files.Count:N0} 个文件";
                 if (plan.Type == "游戏") Vm.Settings.SelectedInstance = plan.TargetId;
                 LoadInstances(plan.Type == "游戏" ? plan.TargetId : null); FilterGames(); RefreshJavaDirectories(); ApplyJavaFilters();
                 if (_engine.Warning.Length > 0) Vm.Error = _engine.Warning;
             }
-            catch (OperationCanceledException) { Vm.ProgressTitle = "已取消 · " + plan.Title; Vm.ProgressDetail = "本次写入已恢复，已校验缓存保留"; }
-            catch { Vm.ProgressTitle = "安装失败 · " + plan.Title; Vm.ProgressDetail = "可在任务中重试"; throw; }
-            finally { Vm.Running = false; _operation.Dispose(); _operation = null; RefreshHistory(); }
+            catch (OperationCanceledException) { Vm.ProgressTitle = "已取消 · " + plan.Title; Vm.ProgressDetail = "本次写入已恢复，下载缓存已保留"; }
+            catch
+            {
+                Vm.ProgressTitle = (plan.Type == "仅下载" ? "下载失败" : "安装失败") + " · " + plan.Title;
+                Vm.ProgressDetail = "可在任务中重试";
+                throw;
+            }
+            finally
+            {
+                _operation = null;
+                _downloadControl = null;
+                Vm.TransferState = DownloadState.None;
+                Vm.Running = false;
+                RefreshHistory();
+            }
         });
     }
     private void EnsureGameStopped(InstallPlan plan)
@@ -728,7 +750,17 @@ public partial class MainWindow : Window
             ShowPlan(plan);
         });
     }
-    private void CancelTask(object sender, RoutedEventArgs e) => _operation?.Cancel();
+    private void ToggleDownloadPause(object sender, RoutedEventArgs e)
+    {
+        if (!Vm.CanToggleDownload || _operation?.IsCancellationRequested != false) return;
+        if (Vm.TransferState == DownloadState.Paused) _downloadControl?.Resume();
+        else _downloadControl?.Pause();
+    }
+    private void CancelTask(object sender, RoutedEventArgs e)
+    {
+        _operation?.Cancel();
+        Vm.TransferState = DownloadState.None;
+    }
     private void ClosePlan(object sender, RoutedEventArgs e) => Vm.ShowPlan = false;
     private void ClosePlanBackdrop(object sender, MouseButtonEventArgs e) => Vm.ShowPlan = false;
     private void DismissError(object sender, RoutedEventArgs e) => Vm.Error = "";
