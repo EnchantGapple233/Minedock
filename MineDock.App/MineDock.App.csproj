@@ -15,7 +15,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MineDock.Core\MineDock.Core.csproj" />
-    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="Imazen.WebP" Version="11.0.0" />
+    <PackageReference Include="Imazen.WebP.NativeRuntime.win-x64" Version="1.6.1" />
     <EmbeddedResource Include="Assets\Icons\*.svg" />
     <EmbeddedResource Include="Assets\Launchers\*" Exclude="Assets\Launchers\*.exe;Assets\Launchers\*.zip" />
     <EmbeddedResource Include="Assets\Installer\*.java" />
@@ -24,8 +25,6 @@
     <EmbeddedResource Include="..\LICENSE" Link="Notices\MineDock-LICENSE.txt" />
     <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.md" Link="Notices\THIRD-PARTY-NOTICES.md" />
     <EmbeddedResource Include="..\CHANGELOG.md" Link="Notices\CHANGELOG.md" />
-    <Content Include="Assets\Icons\LICENSE" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\Licenses\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="..\build\LauncherAssets.targets" />
   <Target Name="CheckBundledLauncherAssets" BeforeTargets="PrepareForBuild">

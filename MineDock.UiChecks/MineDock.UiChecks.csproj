@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MineDock.App\MineDock.App.csproj" />
+    <PackageReference Include="Imazen.WebP" Version="11.0.0" />
+    <PackageReference Include="Imazen.WebP.NativeRuntime.win-x64" Version="1.6.1" />
     <Compile Include="..\MineDock.Checks\DownloadFixture.cs" Link="DownloadFixture.cs" />
   </ItemGroup>
 </Project>

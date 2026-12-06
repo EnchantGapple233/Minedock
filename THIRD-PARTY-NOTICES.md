@@ -36,13 +36,13 @@ The loader installation engine downloads the Windows JavaFX Base and Graphics 21
 
 Source: https://github.com/openjdk/jfx
 
-## SkiaSharp / Skia
+## Imazen.WebP / libwebp
 
-SkiaSharp 4.153.1 decodes Modrinth project icons and custom background images, including WebP, into WPF images. The managed component and Windows native assets are distributed under MIT with their upstream third-party notices.
+Imazen.WebP 11.0.0 and its win-x64 libwebp runtime 1.6.1 provide the WebP decoder used for custom backgrounds and Modrinth project icons. PNG, JPEG and BMP continue to use the Windows WPF codecs. The managed binding and native runtime are distributed under MIT; libwebp retains its upstream BSD-style license.
 
-Source: https://github.com/mono/SkiaSharp
+Source: https://github.com/imazen/libwebp-net — https://chromium.googlesource.com/webm/libwebp/
 
-Original license files are included in `MineDock.App/Assets/Licenses/` and retained in the portable distribution.
+Original license texts are included in `MineDock.App/Assets/Licenses/Imazen-WebP-LICENSE.txt` and `MineDock.App/Assets/Licenses/libwebp-LICENSE.txt`.
 
 ## Microsoft .NET / WPF
 

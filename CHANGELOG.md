@@ -4,11 +4,15 @@
 
 ### 中文
 
+- 重构图片处理依赖：PNG、JPEG、BMP 使用 Windows WPF 原生编解码器，WebP 改用 Imazen.WebP 与 libwebp，移除 SkiaSharp 原生运行时；背景缓存、项目图标、尺寸限制和四类背景格式保持不变。
+- 清理未参与发布的重复资源与卫星程序集，只保留中文界面所需语言资源；在不改变功能的前提下，单文件未压缩体积减少 21,000,397 字节（约 12.21%）。
 - 缩小 Windows x64 下载包。内置 PCL、HMCL 和对应源码使用 Brotli 无损压缩，在离线安装或导出时还原原始字节。
 - 发布时进一步压缩 .NET 单文件内的程序与运行库，并逐项核对解压结果。
 
 ### English
 
+- Refactor image processing dependencies: use the native Windows WPF codecs for PNG, JPEG, and BMP, and use Imazen.WebP with libwebp for WebP. Remove the SkiaSharp native runtime while preserving background caching, project icons, size limits, and all four background formats.
+- Remove unused duplicate content and satellite assemblies, keeping only the language resources required by the Chinese UI. The uncompressed single-file payload is 21,000,397 bytes smaller (about 12.21%) without changing behavior.
 - Reduce the Windows x64 download size. Embedded PCL, HMCL, and corresponding source use lossless Brotli compression and restore their original bytes during offline installation or export.
 - Recompress the application and runtime entries in the .NET single-file release and verify each decompressed entry.
 

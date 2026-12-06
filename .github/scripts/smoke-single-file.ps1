@@ -51,8 +51,11 @@ if ((Get-ChildItem -LiteralPath $distribution -Force | Measure-Object).Count -ne
     (Test-Path -LiteralPath (Join-Path $state 'errors.log'))) { throw 'Unexpected startup files or errors.' }
 $app = @(Get-ChildItem -LiteralPath $bundle -File -Recurse -Filter 'MineDock.dll')
 if ($app.Count -ne 1) { throw 'Expected one extracted application assembly.' }
-foreach ($name in 'System.Private.CoreLib.dll','wpfgfx_cor3.dll','libSkiaSharp.dll') {
+foreach ($name in 'System.Private.CoreLib.dll','wpfgfx_cor3.dll','Imazen.WebP.dll','libwebp.dll') {
     if (!(Test-Path -LiteralPath (Join-Path $app[0].DirectoryName $name))) { throw "Missing runtime file $name" }
+}
+if (Test-Path -LiteralPath (Join-Path $app[0].DirectoryName 'libSkiaSharp.dll')) {
+    throw 'The refactored distribution still contains the removed SkiaSharp native library.'
 }
 $assembly = [Reflection.Assembly]::LoadFile($app[0].FullName)
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MineDock.App;
 using MineDock.Core;
-using SkiaSharp;
+using Imazen.WebP;
 
 internal static class BackgroundFeatureChecks
 {
@@ -28,16 +28,40 @@ internal static class BackgroundFeatureChecks
         var window = create();
         Check(!window.Vm.HasBackground, "Existing settings without background keep default appearance");
         var original = Path.Combine(folder, "background-original.jpg");
-        using var bitmap = new SKBitmap(96, 64);
-        bitmap.Erase(new SKColor(36, 118, 84));
-        using var image = SKImage.FromBitmap(bitmap);
-        using (var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 90))
-            File.WriteAllBytes(original, jpeg.ToArray());
-        var originalHash = SHA256.HashData(File.ReadAllBytes(original));
-        foreach (var format in new[] { SKEncodedImageFormat.Png, SKEncodedImageFormat.Jpeg, SKEncodedImageFormat.Webp })
+        var pixels = new byte[96 * 64 * 4];
+        for (var index = 0; index < pixels.Length; index += 4)
         {
-            using var encoded = image.Encode(format, 90);
-            var path = Path.Combine(folder, "background-fixture." + format.ToString().ToLowerInvariant());
+            pixels[index] = 84;
+            pixels[index + 1] = 118;
+            pixels[index + 2] = 36;
+            pixels[index + 3] = 255;
+        }
+        using (var jpeg = new MemoryStream())
+        {
+            var bitmap = BitmapSource.Create(96, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 96 * 4);
+            var encoder = new JpegBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            encoder.Save(jpeg);
+            File.WriteAllBytes(original, jpeg.ToArray());
+        }
+        var originalHash = SHA256.HashData(File.ReadAllBytes(original));
+        foreach (var format in new[] { "png", "jpeg", "webp" })
+        {
+            using var encoded = new MemoryStream();
+            switch (format)
+            {
+                case "png":
+                case "jpeg":
+                    var bitmap = BitmapSource.Create(96, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 96 * 4);
+                    BitmapEncoder encoder = format == "png" ? new PngBitmapEncoder() : new JpegBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    encoder.Save(encoded);
+                    break;
+                default:
+                    encoded.Write(WebPEncoder.Encode(pixels, 96, 64, 96 * 4, WebPPixelFormat.Bgra, -1));
+                    break;
+            }
+            var path = Path.Combine(folder, "background-fixture." + format);
             File.WriteAllBytes(path, encoded.ToArray());
             await Import(window, path);
             Check(window.Vm.HasBackground && !window.Vm.BackgroundBusy, format + " import and decode");
