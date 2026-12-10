@@ -111,10 +111,16 @@ internal static class LoaderFeatureChecks
         check(!Settings.Load().AutomaticUpdates,"Automatic update opt-out persists");
         bool CanUpdate()=>(bool)typeof(MainWindow).GetMethod("CanApplyUpdate",Private)!.Invoke(window,null)!;
         vm.Loading=false;
+        vm.GameListLoading=false;
+        vm.Refreshing=false;
+        vm.LoaderLoading=false;
+        vm.UpdateReady=true;
         check(CanUpdate(),"An idle application permits update replacement");
         vm.Running=true;check(!CanUpdate(),"Active installations defer update replacement");vm.Running=false;
         vm.Preparing=true;check(!CanUpdate(),"Plan preparation defers update replacement");vm.Preparing=false;
         vm.ShowPlan=true;check(!CanUpdate(),"A pending installation plan defers update replacement");vm.ShowPlan=false;
+        vm.GameListLoading=true;check(!CanUpdate(),"Game version requests defer update replacement");vm.GameListLoading=false;
+        vm.Refreshing=true;check(!CanUpdate(),"Game list refreshes defer update replacement");vm.Refreshing=false;
         vm.LoaderLoading=true;check(!CanUpdate(),"Loader version requests defer update replacement");vm.LoaderLoading=false;
         vm.BackgroundBusy=true;check(!CanUpdate(),"Background image processing defers update replacement");vm.BackgroundBusy=false;
         System.Windows.Interop.ComponentDispatcher.PushModal();

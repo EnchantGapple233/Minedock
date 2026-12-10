@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## [0.1.7] - 2026-12-11
+
+### 中文
+
+- 修复单文件发布配置未启用更新器标记，导致正式版误判为开发版、下载完成后无法替换的问题。
+- 更新下载完成后，在标题栏显示“立即替换”按钮；玩家可一键启动现有更新助手，校验并替换单 EXE 后重启到新版本。
+- 更新按钮在安装、计划确认、加载及背景处理中禁用；自动更新延后和手动替换继续共用 SHA-256 校验、备份、启动就绪确认与失败恢复。
+
+### English
+
+- Fix the single-file publish configuration so released builds are no longer misidentified as development builds that cannot apply a downloaded update.
+- Show an “Apply Update” title-bar button after an update downloads. One click starts the existing updater to verify and replace the single EXE, then restart into the new version.
+- Disable the action during installations, pending plans, loading, and background processing. Automatic deferral and manual replacement share SHA-256 verification, backups, startup readiness checks, and failure recovery.
+
 ## [0.1.6] - 2026-12-06
 
 ### 中文
@@ -171,3 +185,4 @@
 [0.1.4]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.4
 [0.1.5]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.5
 [0.1.6]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.6
+[0.1.7]: https://github.com/EnchantGapple233/Minedock/releases/tag/v0.1.7

@@ -158,6 +158,16 @@
       <MenuItem x:Name="AutomaticUpdatesItem" Header="自动下载并更新" IsCheckable="True" IsChecked="{Binding AutomaticUpdates, Mode=TwoWay}" Click="AutomaticUpdatesChanged"/>
      </ContextMenu></Button.ContextMenu>
     </Button>
+    <Button x:Name="ApplyUpdateButton" Click="ApplyUpdateNow" Visibility="{Binding UpdateReady, Converter={StaticResource BoolVisibility}}"
+            IsEnabled="{Binding CanReplaceUpdate}" Height="30" MinHeight="30" Padding="9,3" Margin="0,0,4,0"
+            Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentInkBrush}" BorderThickness="0"
+            ToolTip="替换 MineDock.exe 并重启到新版本" ToolTipService.ShowOnDisabled="True"
+            AutomationProperties.Name="立即替换并重启">
+     <StackPanel Orientation="Horizontal">
+      <local:Icon Kind="download" Width="14" Height="14" Foreground="{DynamicResource AccentInkBrush}" Margin="0,0,6,0"/>
+      <TextBlock Text="立即替换" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentInkBrush}"/>
+     </StackPanel>
+    </Button>
     <Button x:Name="NoticesButton" Style="{StaticResource IconButton}" Click="OpenNotices" ToolTip="许可与源码" AutomationProperties.Name="许可与源码"><local:Icon Kind="shield-check" Width="16" Height="16" Foreground="{DynamicResource MutedBrush}"/></Button>
     <Button x:Name="BackgroundSettingsButton" Style="{StaticResource IconButton}" Click="OpenBackgroundSettings" ToolTip="自定义背景" AutomationProperties.Name="自定义背景"><local:Icon Kind="image" Width="16" Height="16" Foreground="{DynamicResource MutedBrush}"/></Button>
     <Button Style="{StaticResource IconButton}" Click="ToggleTheme" ToolTip="切换明暗主题"><local:Icon Kind="sun" Width="16" Height="16" Foreground="{DynamicResource MutedBrush}"/></Button>

@@ -83,6 +83,7 @@ internal static class InterfaceFeatureChecks
         vm.Preparing = false;
 
         await CheckMenu(window, folder, check);
+        await CheckUpdateButton(window, folder, check);
 
         var failed = create();
         var failHandler = Attach(failed);
@@ -162,6 +163,69 @@ internal static class InterfaceFeatureChecks
         }
         window.Vm.AutomaticUpdates = false;
         App.ApplyTheme("Dark");
+    }
+
+    private static async Task CheckUpdateButton(MainWindow window, string folder, Action<bool, string> check)
+    {
+        var button = Named<Button>(window, "ApplyUpdateButton");
+        check(button.Visibility == Visibility.Collapsed && !button.IsEnabled,
+            "The immediate update button stays hidden until a verified update has downloaded");
+        var currentVersion = new Version(UpdateService.CurrentVersion);
+        window.Vm.UpdateStatus =
+            $"MineDock {new Version(currentVersion.Major, currentVersion.Minor, currentVersion.Build + 1)} 已就绪，可立即替换并重启";
+        window.Vm.UpdateReady = true;
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        check(button.IsVisible && button.IsEnabled &&
+            button.ActualWidth > 80 && button.ActualHeight > 24 &&
+            System.Windows.Automation.AutomationProperties.GetName(button) == "立即替换并重启",
+            "A downloaded update exposes an accessible one-click replace-and-restart action");
+        Capture(window, Path.Combine(folder, "update-ready-1340.png"));
+        window.Width = 1080;
+        window.Height = 740;
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        check(button.IsVisible && button.IsEnabled && button.ActualWidth > 80 && button.ActualHeight > 24,
+            "The immediate update action fits the 1080x740 minimum window");
+        Capture(window, Path.Combine(folder, "update-ready-1080.png"));
+        window.Vm.Running = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled during an installation");
+        window.Vm.Running = false;
+        check(button.IsEnabled, "Immediate replacement becomes available again when the app is idle");
+        window.Vm.ShowPlan = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled while an install plan is open");
+        window.Vm.ShowPlan = false;
+        window.Vm.LoaderLoading = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled while loader versions are loading");
+        window.Vm.LoaderLoading = false;
+        window.Vm.GameListLoading = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled while game versions are loading");
+        window.Vm.GameListLoading = false;
+        window.Vm.Refreshing = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled while the game list is refreshing");
+        window.Vm.Refreshing = false;
+        window.Vm.BackgroundBusy = true;
+        check(!button.IsEnabled, "Immediate replacement is disabled while background work is active");
+        window.Vm.BackgroundBusy = false;
+
+        var isSingleFile = (bool)typeof(MainWindow)
+            .GetMethod("IsSingleFile", Private | BindingFlags.Static)!.Invoke(null, null)!;
+#if MINEDOCK_SINGLE_FILE
+        const bool expectedSingleFile = true;
+#else
+        const bool expectedSingleFile = false;
+#endif
+        check(isSingleFile == expectedSingleFile,
+            "The updater's single-file safety guard matches the selected build configuration");
+        if (!isSingleFile)
+        {
+            typeof(MainWindow).GetField("_availableUpdate", Private)!.SetValue(window,
+                new AppUpdate(new Version(UpdateService.CurrentVersion), "v" + UpdateService.CurrentVersion, "", new PlannedFile()));
+            typeof(MainWindow).GetField("_updatePayload", Private)!.SetValue(window,
+                Path.Combine(Path.GetTempPath(), "unused-update-payload.exe"));
+            Click(window, "ApplyUpdateButton");
+            check(window.Vm.UpdateStatus.StartsWith("此构建为开发版本"),
+                "The one-click action keeps the development-build replacement guard");
+        }
+        window.Vm.UpdateReady = false;
     }
 
     private static double Contrast(Brush foreground, Brush background)

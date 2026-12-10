@@ -222,10 +222,10 @@ internal static class Program
             "Superseded requests cannot overwrite the latest results or loading state");
         var tint = (Border)next.Template.FindName("Tint", next);
         VisualStateManager.GoToState(next, "MouseOver", true);
-        await Task.Delay(140);
+        await Until(() => tint.Opacity > 0);
         var hover = tint.Opacity;
         VisualStateManager.GoToState(next, "Pressed", true);
-        await Task.Delay(140);
+        await Until(() => tint.Opacity > hover);
         Check(hover > 0 && tint.Opacity > hover && next.ActualWidth == 42, "Hover and pressed transitions keep button geometry stable");
         VisualStateManager.GoToState(next, "Normal", true);
         await Until(() => tint.Opacity == 0);

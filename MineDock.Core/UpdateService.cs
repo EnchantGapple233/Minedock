@@ -12,7 +12,7 @@ public sealed record UpdateRequest(string Target, string Payload, string Hash, l
 
 public sealed class UpdateService(Network network)
 {
-    public const string CurrentVersion = "0.1.6";
+    public const string CurrentVersion = "0.1.7";
     public const string Repository = "https://github.com/EnchantGapple233/Minedock";
     public const string LatestApi = "https://api.github.com/repos/EnchantGapple233/Minedock/releases/latest";
     public async Task<AppUpdate?> Check(Version current, CancellationToken ct = default)

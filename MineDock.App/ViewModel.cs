@@ -57,6 +57,14 @@ public class MainViewModel : Observable
     public bool HasBackground => BackgroundImage is not null;
     private string _updateStatus = "MineDock " + UpdateService.CurrentVersion;
     public string UpdateStatus { get => _updateStatus; set => Set(ref _updateStatus, value); }
+    private bool _updateReady;
+    public bool UpdateReady
+    {
+        get => _updateReady;
+        set { if (Set(ref _updateReady, value)) Changed(nameof(CanReplaceUpdate)); }
+    }
+    public bool CanReplaceUpdate => UpdateReady && CanPrepare && !ShowPlan && !BackgroundBusy &&
+        !Loading && !GameListLoading && !Refreshing && !LoaderLoading;
     public bool AutomaticUpdates { get => Settings.AutomaticUpdates; set { Settings.AutomaticUpdates = value; Changed(); } }
     public string BackgroundName => HasBackground ? Settings.BackgroundImageName : "未设置背景";
     public double BackgroundIntensity
@@ -81,7 +89,11 @@ public class MainViewModel : Observable
     private string _backgroundError = "";
     public string BackgroundError { get => _backgroundError; set => Set(ref _backgroundError, value); }
     private bool _backgroundBusy;
-    public bool BackgroundBusy { get => _backgroundBusy; set { if (Set(ref _backgroundBusy, value)) Changed(nameof(CanChangeBackground)); } }
+    public bool BackgroundBusy
+    {
+        get => _backgroundBusy;
+        set { if (Set(ref _backgroundBusy, value)) { Changed(nameof(CanChangeBackground)); Changed(nameof(CanReplaceUpdate)); } }
+    }
     public bool CanChangeBackground => !BackgroundBusy;
     public ObservableCollection<GameRow> Games { get; } = [];
     public ObservableCollection<ProjectRow> Projects { get; } = [];
@@ -152,7 +164,11 @@ public class MainViewModel : Observable
     private bool _loaderLoading;
     public string GameType { get => _gameType; set => Set(ref _gameType, value ?? ""); }
     public string LoaderStatus { get => _loaderStatus; set => Set(ref _loaderStatus, value); }
-    public bool LoaderLoading { get => _loaderLoading; set { if (Set(ref _loaderLoading, value)) { Changed(nameof(CanPrepareGame)); Changed(nameof(CanRefresh)); } } }
+    public bool LoaderLoading
+    {
+        get => _loaderLoading;
+        set { if (Set(ref _loaderLoading, value)) { Changed(nameof(CanPrepareGame)); Changed(nameof(CanRefresh)); Changed(nameof(CanReplaceUpdate)); } }
+    }
     public bool CanPrepareGame => CanPrepare && !GameListLoading && !Refreshing && !LoaderLoading &&
         SelectedGame is not null && (!HasLoader || SelectedLoader is not null);
     public bool IsModpack => Page == PageKind.Modpack;
@@ -183,13 +199,21 @@ public class MainViewModel : Observable
     public bool Loading
     {
         get => _loading;
-        set { if (Set(ref _loading, value)) { RefreshPagination(); Changed(nameof(CanRefresh)); } }
+        set { if (Set(ref _loading, value)) { RefreshPagination(); Changed(nameof(CanRefresh)); Changed(nameof(CanReplaceUpdate)); } }
     }
     public bool Preparing { get => _preparing; set { if (Set(ref _preparing, value)) RefreshActions(); } }
     public bool Running { get => _running; set { if (Set(ref _running, value)) RefreshActions(); } }
     public bool CanPrepare => !Preparing && !Running && !LauncherStarting;
-    private void RefreshActions() { Changed(nameof(CanPrepare)); Changed(nameof(CanLaunchLauncher)); Changed(nameof(CanPrepareGame)); Changed(nameof(CanRefresh)); }
-    public bool ShowPlan { get => _showPlan; set => Set(ref _showPlan, value); }
+    private void RefreshActions()
+    {
+        Changed(nameof(CanPrepare)); Changed(nameof(CanLaunchLauncher)); Changed(nameof(CanPrepareGame));
+        Changed(nameof(CanRefresh)); Changed(nameof(CanReplaceUpdate));
+    }
+    public bool ShowPlan
+    {
+        get => _showPlan;
+        set { if (Set(ref _showPlan, value)) Changed(nameof(CanReplaceUpdate)); }
+    }
     public int CurrentPage { get; private set; }
     public int TotalProjects { get; private set; }
     public int TotalPages => (int)(((long)TotalProjects + ContentService.SearchPageSize - 1) / ContentService.SearchPageSize);

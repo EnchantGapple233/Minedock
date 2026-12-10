@@ -6,11 +6,11 @@
     <AssemblyName>MineDock</AssemblyName>
     <RootNamespace>MineDock.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.6</Version>
+    <Version>0.1.7</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ApplicationIcon>Assets\MineDock.ico</ApplicationIcon>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' Or '$(PublishProfile)' == 'SingleFile'">
     <DefineConstants>$(DefineConstants);MINEDOCK_SINGLE_FILE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

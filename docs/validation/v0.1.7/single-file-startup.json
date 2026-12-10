@@ -1,0 +1,11 @@
+{
+  "FileVersion": "0.1.7.0",
+  "ExecutableSha256": "482275b2429fbeccb11b29c86a87902cd182874779a72af59bcf23dae30cef7a",
+  "LiveCatalogs": false,
+  "NormalExit": true,
+  "OfflinePayloads": {
+    "HMCL-3.16.4-corresponding-source.zip": "bc0d94e2e21a877b9f8f244e4bb57b265dc8b90aa0b66bb85418b33f27ff30cc",
+    "HMCL.exe": "632c2d8873f5a11dd2ffd8418564174995c6a248de5206668c6be114e943e372",
+    "PCL2.exe": "6b6e1260cb5a1d6a303855f1c60cab3d0bc1aebba7e40a964180188b271e7386"
+  }
+}

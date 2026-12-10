@@ -160,7 +160,7 @@ internal static class LauncherFeatureChecks
             var button = Descendants<Button>(manager).Single(b =>
                 AutomationProperties.GetName(b) == "安装并关联 HMCL");
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        }), DispatcherPriority.Background);
+        }), DispatcherPriority.Normal);
         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         check(window.Vm.Settings.Launcher == LauncherKind.Hmcl &&
             window.Vm.Settings.HmclExecutable == Path.Combine(modalTarget, selected.FileName) &&

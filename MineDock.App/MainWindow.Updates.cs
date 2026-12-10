@@ -37,11 +37,19 @@ public partial class MainWindow
             using var network = new Network { Source = SourceMode.Official };
             var service = new UpdateService(network);
             var update = await service.Check(new Version(UpdateService.CurrentVersion), ct);
-            if (update is null) { Vm.UpdateStatus = "MineDock " + UpdateService.CurrentVersion + " · 已是最新正式版"; return; }
+            if (update is null)
+            {
+                _availableUpdate = null;
+                _updatePayload = null;
+                Vm.UpdateReady = false;
+                Vm.UpdateStatus = "MineDock " + UpdateService.CurrentVersion + " · 已是最新正式版";
+                return;
+            }
             _availableUpdate = update;
             Vm.UpdateStatus = $"正在下载 MineDock {update.Version}…";
             _updatePayload = await service.Download(update, ct);
-            Vm.UpdateStatus = $"MineDock {update.Version} 已就绪，空闲时自动重启";
+            Vm.UpdateReady = true;
+            Vm.UpdateStatus = $"MineDock {update.Version} 已就绪，可立即替换并重启";
             // Leave the status visible and allow automatic updates to be disabled before restart.
             await Task.Delay(TimeSpan.FromSeconds(10), ct);
             while (!CanApplyUpdate() && !ct.IsCancellationRequested)
@@ -59,8 +67,7 @@ public partial class MainWindow
         }
         finally { _updateCheck = null; _updateChecking = false; _manualUpdate = false; }
     }
-    private bool CanApplyUpdate() => Vm.CanPrepare && !Vm.ShowPlan && !Vm.BackgroundBusy && !Vm.Loading &&
-        !Vm.GameListLoading && !Vm.Refreshing && !Vm.LoaderLoading && !BackgroundPopup.IsOpen &&
+    private bool CanApplyUpdate() => Vm.CanReplaceUpdate && !BackgroundPopup.IsOpen &&
         UpdateButton.ContextMenu?.IsOpen != true && OwnedWindows.Count == 0 &&
         !System.Windows.Interop.ComponentDispatcher.IsThreadModal && !_applyingUpdate;
     private static bool IsSingleFile()
@@ -79,16 +86,44 @@ public partial class MainWindow
             Vm.UpdateStatus = "此构建为开发版本；请使用发行版单 EXE 完成自动替换。";
             return;
         }
-        var executable = Environment.ProcessPath ?? throw new IOException("无法定位当前程序。");
-        var request = await UpdateService.CreateRequest(executable, _availableUpdate, _updatePayload, ct);
-        if (!CanApplyUpdate() || (!manual && !Vm.AutomaticUpdates)) return;
-        var helper = Path.Combine(Path.GetDirectoryName(request)!, "MineDock.Update.exe");
-        File.Copy(executable, helper);
-        var info = new ProcessStartInfo(helper) { UseShellExecute=false, CreateNoWindow=true };
-        info.ArgumentList.Add("--apply-update"); info.ArgumentList.Add(request);
-        using var process = Process.Start(info) ?? throw new IOException("无法启动更新助手。");
         _applyingUpdate = true;
-        Close();
+        try
+        {
+            var executable = Environment.ProcessPath ?? throw new IOException("无法定位当前程序。");
+            var request = await UpdateService.CreateRequest(executable, _availableUpdate, _updatePayload, ct);
+            if (!Vm.CanReplaceUpdate || (!manual && !Vm.AutomaticUpdates))
+            {
+                _applyingUpdate = false;
+                return;
+            }
+            var helper = Path.Combine(Path.GetDirectoryName(request)!, "MineDock.Update.exe");
+            File.Copy(executable, helper);
+            var info = new ProcessStartInfo(helper) { UseShellExecute=false, CreateNoWindow=true };
+            info.ArgumentList.Add("--apply-update"); info.ArgumentList.Add(request);
+            using var process = Process.Start(info) ?? throw new IOException("无法启动更新助手。");
+            Close();
+        }
+        catch
+        {
+            _applyingUpdate = false;
+            throw;
+        }
+    }
+    private async void ApplyUpdateNow(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is null || _updatePayload is null || !Vm.UpdateReady) return;
+        if (!CanApplyUpdate())
+        {
+            Vm.UpdateStatus = "请先结束当前操作并关闭其他窗口，再替换更新";
+            return;
+        }
+        try { await ApplyUpdate(true, _updateLifetime.Token); }
+        catch (OperationCanceledException) when (_updateLifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Vm.UpdateStatus = "更新未完成：" + ex.Message;
+            Vm.Error = Vm.UpdateStatus;
+        }
     }
     private void AutomaticUpdatesChanged(object sender, RoutedEventArgs e)
     {
